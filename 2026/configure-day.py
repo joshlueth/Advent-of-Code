@@ -6,8 +6,7 @@ from pathlib import Path
 import re
 
 def copyPreviousDay(day: int) -> int:
-  prev = day - 1
-  src = Path(f"Day{prev}")
+  src = Path(f"Day0")
   dst = Path(f"Day{day}")
   if not src.is_dir():
     print(f"{src} not found")
@@ -16,12 +15,12 @@ def copyPreviousDay(day: int) -> int:
   # (source name, destination name, rename "DayN" inside the file?)
   files = [
     ("CMakeLists.txt", "CMakeLists.txt", False),
-    (f"Day{prev}.cpp", f"Day{day}.cpp", True),
-    (f"Day{prev}.hpp", f"Day{day}.hpp", True),
+    (f"Day0.cpp", f"Day{day}.cpp", True),
+    (f"Day0.hpp", f"Day{day}.hpp", True),
   ]
 
   # Matches Day2 / DAY2 / day2, but not Day20 or Day12
-  pattern = re.compile(rf"(?<![A-Za-z0-9])(day|Day|DAY){prev}(?![0-9])")
+  pattern = re.compile(rf"(?<![A-Za-z0-9])(day|Day|DAY)0(?![0-9])")
 
   dst.mkdir(exist_ok=True)
   for src_name, dst_name, rename_contents in files:
@@ -41,6 +40,9 @@ def copyPreviousDay(day: int) -> int:
     else:
       shutil.copy2(src_file, dst_file)
     print(f"copied {src_file} -> {dst_file}")
+
+  # create sample.txt
+  open(dst / "sample.txt", "w").close()
   return 0
 
 

@@ -1,4 +1,5 @@
-#include "Day0_template.h"
+#include "Day3.hpp"
+
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -11,7 +12,7 @@ int main(int argc, char* argv[])
 // argv is the value of command line arguments
 // currently accept argc==1 (no additional) or argc==2 (1 additional, filename w/ no .txt)
 
-  std::string fileName {"sample.txt"}, extensionDefault {".txt"};
+  std::string fileName {"input"}, extensionDefault {".txt"};
   if (argc<=1) {
   } else if (argc==2) {
     fileName = argv[1];
@@ -34,7 +35,7 @@ int main(int argc, char* argv[])
 	}
 
 	std::string inputStr {};
-  int part1{0}, part2{0};
+  std::size_t part1{0}, part2{0};
 
 	while (std::getline(inputFile,inputStr))
 	{
