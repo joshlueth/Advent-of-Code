@@ -40,7 +40,7 @@ std::string readFile(const std::filesystem::path& path) {
 // Lazily splits s into lines (without '\n' or '\r'). Works with or without a trailing newline.
 auto lines(std::string_view s) {
   // avoid extra empty lines at the end
-  while (s.ends_with('\n') || s.ends_with('\r')) s.remove_suffix(1);
+  if (s.ends_with('\n') || s.ends_with('\r')) s.remove_suffix(1);
 
   return s | std::views::split('\n') | std::views::transform([](auto r) {
            std::string_view line(r.begin(), r.end());
@@ -51,9 +51,9 @@ auto lines(std::string_view s) {
 
 int main(int argc, char* argv[])
 {
+  std::string fileparent {".."};
   std::string filename {"input"};
   std::string fileextension {"txt"};
-  std::string fileparent {".."};
 
   // argc is the number of command line arguments
   // argv is the value of command line arguments
@@ -61,11 +61,12 @@ int main(int argc, char* argv[])
   if (argc==2) {
     filename = argv[1];
   } else if (argc>2) {
-    std::cerr << "Received " << argc-1 << " additional command line arguments" << "\n";
+    std::cerr << "\n";
+    std::cerr << "Received " << argc-1 << " additional command line arguments" << "\n\n";
     std::cerr << "Only accepts up to 1 additional argument:" << "\n";
     std::cerr << "Input filename (default '" << filename << "') "
               << "with default extension '" << fileextension << "' "
-              << "and default parent directory '" << fileparent << "'\n";
+              << "and default parent directory '" << fileparent << "'\n\n";
     throw std::runtime_error("Incorrect command line arguments");
   }
 
@@ -79,17 +80,77 @@ int main(int argc, char* argv[])
 
 	auto t2 {Clock::now()};
 
+  int length {0};
+  std::string stacked_map {};
   for (std::string_view line : lines(input)) {
-
+    int sz {static_cast<int>(line.size())};
+    if (length==0) length = sz;
+    else if (length!=sz) throw std::runtime_error("Not a square grid");
+    stacked_map += line;
   }
+  int height {static_cast<int>(stacked_map.size())/length};
+
+  auto map = [&stacked_map, &length](int r, int c) -> char {
+    return stacked_map[static_cast<std::size_t>(r*length + c)];
+  };
+
+  auto row_v = [&](int r) -> bool {
+    return 0<=r && r<height;
+  };
+
+  auto col_v = [&](int c) -> bool {
+    return 0<=c && c<length;
+  };
 
   auto t3 {Clock::now()};
-
- 
-
   auto t4 {Clock::now()};
 
+  // loop over all map entries
+  for (int rr {0}; rr<height; ++rr) {
+    for (int cc {0}; cc<length; ++cc) {
+      // get current character
+      char rc {map(rr,cc)};
+      // if not a tree, continue
+      if (rc != '#') continue;
 
+      // if a tree, go to all entries with a >col and >=row
+      for (int c2 {cc+1}; c2<length; ++c2) {
+        for (int r2 {rr}; r2<height; ++r2) {
+          // if this entry is a tree
+          if (map(r2,c2) == '#') {
+            int dr {r2-rr};
+            int dc {c2-cc};
+
+            // for general square
+            //    1
+            //        2 
+            //  3    
+            //      4   
+
+            // 1->2 is (dr, dc)
+            // to make a square, 1->3 == 2->4
+            // which is (dc, -dr)
+
+            int r3 {rr+dc};
+            int c3 {cc-dr};
+            int r4 {r2+dc};
+            int c4 {c2-dr};
+
+            // if the square points are valid
+            if (row_v(r3) && row_v(r4) && col_v(c3) && col_v(c4)) {
+              // check to see if a square can be completed
+              if (map(r3,c3)=='#' && map(r4,c4)=='#') {
+                ++part2;
+                if (r2==rr) ++part1;
+              }
+            }
+
+          }
+        }
+      }
+
+    }
+  }
 
   auto t5 {Clock::now()};
 

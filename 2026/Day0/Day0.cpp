@@ -40,7 +40,7 @@ std::string readFile(const std::filesystem::path& path) {
 // Lazily splits s into lines (without '\n' or '\r'). Works with or without a trailing newline.
 auto lines(std::string_view s) {
   // avoid extra empty lines at the end
-  while (s.ends_with('\n') || s.ends_with('\r')) s.remove_suffix(1);
+  if (s.ends_with('\n') || s.ends_with('\r')) s.remove_suffix(1);
 
   return s | std::views::split('\n') | std::views::transform([](auto r) {
            std::string_view line(r.begin(), r.end());
@@ -51,9 +51,9 @@ auto lines(std::string_view s) {
 
 int main(int argc, char* argv[])
 {
+  std::string fileparent {".."};
   std::string filename {"input"};
   std::string fileextension {"txt"};
-  std::string fileparent {".."};
 
   // argc is the number of command line arguments
   // argv is the value of command line arguments
@@ -61,11 +61,12 @@ int main(int argc, char* argv[])
   if (argc==2) {
     filename = argv[1];
   } else if (argc>2) {
-    std::cerr << "Received " << argc-1 << " additional command line arguments" << "\n";
+    std::cerr << "\n";
+    std::cerr << "Received " << argc-1 << " additional command line arguments" << "\n\n";
     std::cerr << "Only accepts up to 1 additional argument:" << "\n";
     std::cerr << "Input filename (default '" << filename << "') "
               << "with default extension '" << fileextension << "' "
-              << "and default parent directory '" << fileparent << "'\n";
+              << "and default parent directory '" << fileparent << "'\n\n";
     throw std::runtime_error("Incorrect command line arguments");
   }
 
