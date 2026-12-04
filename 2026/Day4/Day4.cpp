@@ -117,43 +117,28 @@ std::size_t Ninstructions(std::string_view line)
   // given a (c_char, c_pos) pair
   // for an instruction set of length N with (i_char, i_pos) pairs
   // we must have c_char==i_char for i_pos==c_pos%N
-
   // therefore what we need to do is verify for a given N that there are no c_pos modulo collisions
 
-  std::unordered_map<std::size_t,char> pos;
-  
-  // greedy algorithm for line lengths
+  // we can do this with the following algorithm:
+  //   try the smallest possible length N
+  //   for each instruction position 0, ..., N-1
+  //     go through each character i_pos, i_pos+N, i_pos+2N, ...
+  //       store the first non-'?' character
+  //       if any subsequent non-'?' characters are different,
+  //         this is an invalid instruction length: increment N
+
   for (std::size_t len {1}; len<line.size(); ++len) {
-    pos.clear();
     bool valid_len {true};
-
-    // iterate over line
-    for (std::size_t c_pos {0}; c_pos<line.size(); ++c_pos) {
-      // get character
-      char c_char {line[c_pos]};
-      // if character can be anything, continue;
-      if (c_char == '?') continue;
-
-      // get instruction position
-      std::size_t i_pos {c_pos % len};
-      // check if instruction position is listed
-      auto it {pos.find(i_pos)};
-
-      // if not listed
-      if (it==pos.end()) {
-        // enforce instruction position
-        pos[i_pos] = line[c_pos];
-      }
-      // otherwise if listed
-      else {
-        // if instruction position is greater
-        if (it->second != line[c_pos]) {
-          valid_len = false;
-          break;
+    for (std::size_t pos {0}; pos<len; ++pos) {
+      char stride_char {'?'};
+      for (std::size_t c_pos {pos}; c_pos<line.size(); c_pos+=len) {
+        if (line[c_pos] != '?') {
+          if (stride_char == '?') stride_char = line[c_pos];
+          else if (stride_char != line[c_pos]) { valid_len = false; break; }
         }
       }
+      if (!valid_len) break;
     }
-
     if (valid_len) return len;
   }
 
