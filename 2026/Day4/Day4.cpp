@@ -8,6 +8,7 @@
 #include <string_view>
 #include <chrono>
 #include <ranges>
+#include <unordered_map>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -16,6 +17,8 @@ template <class D>
 auto us(D time) {
   return std::chrono::duration_cast<std::chrono::microseconds>(time).count();
 }
+
+std::size_t Ninstructions(std::string_view);
 
 // read in a file to a string
 std::string readFile(const std::filesystem::path& path) {
@@ -79,18 +82,18 @@ int main(int argc, char* argv[])
   std::size_t part1{0}, part2{0};
 
 	auto t2 {Clock::now()};
-
-  for (std::string_view line : lines(input)) {
-
-  }
-
   auto t3 {Clock::now()};
 
+  std::string long_line {};
  
+  for (std::string_view line : lines(input)) {
+    part1 += Ninstructions(line);
+    long_line += line;
+  }
 
   auto t4 {Clock::now()};
 
-
+  part2 = Ninstructions(long_line);
 
   auto t5 {Clock::now()};
 
@@ -107,4 +110,52 @@ int main(int argc, char* argv[])
   std::cout << "Part 2: " << part2 << "\n";
 
 	return 0;
+}
+
+std::size_t Ninstructions(std::string_view line)
+{
+  // given a (c_char, c_pos) pair
+  // for an instruction set of length N with (i_char, i_pos) pairs
+  // we must have c_char==i_char for i_pos==c_pos%N
+
+  // therefore what we need to do is verify for a given N that there are no c_pos modulo collisions
+
+  std::unordered_map<std::size_t,char> pos;
+  
+  // greedy algorithm for line lengths
+  for (std::size_t len {1}; len<line.size(); ++len) {
+    pos.clear();
+    bool valid_len {true};
+
+    // iterate over line
+    for (std::size_t c_pos {0}; c_pos<line.size(); ++c_pos) {
+      // get character
+      char c_char {line[c_pos]};
+      // if character can be anything, continue;
+      if (c_char == '?') continue;
+
+      // get instruction position
+      std::size_t i_pos {c_pos % len};
+      // check if instruction position is listed
+      auto it {pos.find(i_pos)};
+
+      // if not listed
+      if (it==pos.end()) {
+        // enforce instruction position
+        pos[i_pos] = line[c_pos];
+      }
+      // otherwise if listed
+      else {
+        // if instruction position is greater
+        if (it->second != line[c_pos]) {
+          valid_len = false;
+          break;
+        }
+      }
+    }
+
+    if (valid_len) return len;
+  }
+
+  return line.size();
 }
