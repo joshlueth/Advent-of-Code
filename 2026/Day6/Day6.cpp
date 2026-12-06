@@ -8,6 +8,12 @@
 #include <string_view>
 #include <chrono>
 #include <ranges>
+#include <unordered_map>
+#include <charconv>
+#include <vector>
+#include <utility>
+#include <queue>
+#include <unordered_set>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -79,18 +85,125 @@ int main(int argc, char* argv[])
   std::size_t part1{0}, part2{0};
 
 	auto t2 {Clock::now()};
-
-  for (std::string_view line : lines(input)) {
-
-  }
-
   auto t3 {Clock::now()};
-
- 
-
   auto t4 {Clock::now()};
 
+  // thoughts: could recursively identify all outer entries (2, 3)
+    // even better, could approach from two corners
+  
+  // what data structure is necessary here?
+    // a map from node# -> connections
+  // we know connections is maximally 4
 
+  std::unordered_map<std::size_t, std::vector<std::size_t>> conn;
+  for (std::string_view line : lines(input)) {
+    std::size_t pos {line.find('-')};
+    std::string_view base {line.substr(0,pos)};
+    std::size_t base_num {};
+    std::from_chars(base.begin(), base.end(), base_num);
+
+    std::size_t comma_pos {pos};
+    while (comma_pos != std::string::npos) {
+      std::size_t new_comma_pos {line.find(',',comma_pos+1)};
+      std::string_view Nconn {line.substr(comma_pos+1, new_comma_pos-comma_pos-1)};
+
+      std::size_t conn_num {};
+      std::from_chars(Nconn.begin(), Nconn.end(), conn_num);
+
+      conn[base_num].push_back(conn_num);
+      conn[conn_num].push_back(base_num);
+
+      comma_pos = new_comma_pos;
+    }
+  }
+
+  std::array<std::size_t,4> corners {};
+  std::size_t idx {0};
+  for (const auto& cc : conn) {
+    if (cc.second.size() == 2) corners[idx++] = cc.first;
+  }
+
+  struct ID {
+    std::size_t x {}, y {};
+    std::vector<std::size_t> corner {};
+    std::size_t corner_dist {}, center_dist {};
+  };
+
+  std::unordered_map<std::size_t, ID> ids;
+  ids[1] = ID{47, 30};
+  ids[2] = ID{29, 59};
+  ids[3] = ID{56, 35};
+  ids[2026] = ID{};
+
+  struct From {
+    std::size_t id;
+    std::size_t fromCorner;
+    std::size_t distance;
+  };
+
+  std::queue<From> q;
+  for (const auto& cc : corners) {
+    q.push(From{cc, cc, 0});
+  }
+  std::unordered_map<std::size_t, std::size_t> times_found {};
+  std::unordered_set<std::size_t> checked;
+
+  // use BFS to see which node is reached at the same time from all four corners
+  while (!q.empty()) {
+    // pop the queue
+    From to_check {q.front()};
+    q.pop();
+
+    // run the ID check on the passed value
+    if (ids.find(to_check.id) != ids.end()) {
+      ID& eID {ids[to_check.id]};
+      eID.corner.push_back(to_check.fromCorner);
+      eID.corner_dist = to_check.distance;
+    }
+
+    // if we have already found the value, skip
+    if (checked.find(to_check.id) != checked.end()) continue;
+
+    // otherwise, insert the value into values that are found
+    checked.insert(to_check.id);
+
+    // go through the connections of the entry
+    for (const auto& entry : conn[to_check.id]) {
+      // if entry has been checked: skip 
+      if (checked.find(entry) != checked.end()) continue;
+
+      // add entry to queue (part 1 optimization: only if time_found.find(entry)==times_found.end())
+      q.push(From{entry,to_check.fromCorner,to_check.distance+1});
+
+      // increment the number of times the entry was found
+      times_found[entry]++;
+
+      // if times_found is four, return answer
+      if (times_found[entry] == 4) { 
+        part1 = entry;
+        ids[0] = ID{};
+        ids[0].corner_dist = to_check.distance+1;
+        ids[0].center_dist = 0;
+      };
+    }
+  }
+
+  for (auto& id : ids) {
+    if (id.first == 0) continue;
+    // set distance from center
+    id.second.center_dist = ids[0].corner_dist - id.second.corner_dist;
+
+    // if distance from center is zero: set corner nodes to be all
+    if (id.second.center_dist == 0) {
+      id.second.corner.clear();
+      for (const auto& cc : corners) id.second.corner.push_back(cc);
+    }
+
+    // if the first and second corners are the same: location is in a quadrant, reduce to one corner
+    if (id.second.corner[0] == id.second.corner[1]) id.second.corner.pop_back();
+  }
+
+  // use geometry somehow to get the coordinate of the third point
 
   auto t5 {Clock::now()};
 
