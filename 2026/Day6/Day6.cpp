@@ -203,7 +203,23 @@ int main(int argc, char* argv[])
     if (id.second.corner[0] == id.second.corner[1]) id.second.corner.pop_back();
   }
 
-  // use geometry somehow to get the coordinate of the third point
+  // use geometry to get the coordinate of the third point
+
+  // each corner has diagonals (represented by the corner distance:
+  // 0 1 2 3 4 3 2 1 0
+  // 1 2 3 4 5 4 3 2 1
+  // 2 3 4 5 6 5 4 3 2
+  // 3 4 5 6 7 6 5 4 3
+  // 4 5 6 7 * 7 6 5 4
+  // 3 4 5 6 7 6 5 4 3
+  // 2 3 4 5 6 5 4 3 2
+  // 1 2 3 4 5 4 3 2 1
+  // 0 1 2 3 4 3 2 1 0
+
+  // in this case the star is 8
+
+  // we are given the distance from the corner of each entry: this is the diagonal the entry is on
+
 
   auto t5 {Clock::now()};
 
