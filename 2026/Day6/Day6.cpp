@@ -14,6 +14,7 @@
 #include <utility>
 #include <queue>
 #include <unordered_set>
+#include <set>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -86,7 +87,6 @@ int main(int argc, char* argv[])
 
 	auto t2 {Clock::now()};
   auto t3 {Clock::now()};
-  auto t4 {Clock::now()};
 
   // thoughts: could recursively identify all outer entries (2, 3)
     // even better, could approach from two corners
@@ -123,27 +123,9 @@ int main(int argc, char* argv[])
     if (cc.second.size() == 2) corners[idx++] = cc.first;
   }
 
-  struct ID {
-    std::size_t x {}, y {};
-    std::vector<std::size_t> corner {};
-    std::size_t corner_dist {}, center_dist {};
-  };
-
-  std::unordered_map<std::size_t, ID> ids;
-  ids[1] = ID{47, 30};
-  ids[2] = ID{29, 59};
-  ids[3] = ID{56, 35};
-  ids[2026] = ID{};
-
-  struct From {
-    std::size_t id;
-    std::size_t fromCorner;
-    std::size_t distance;
-  };
-
-  std::queue<From> q;
+  std::queue<std::size_t> q;
   for (const auto& cc : corners) {
-    q.push(From{cc, cc, 0});
+    q.push(cc);
   }
   std::unordered_map<std::size_t, std::size_t> times_found {};
   std::unordered_set<std::size_t> checked;
@@ -151,29 +133,24 @@ int main(int argc, char* argv[])
   // use BFS to see which node is reached at the same time from all four corners
   while (!q.empty()) {
     // pop the queue
-    From to_check {q.front()};
+    std::size_t to_check {q.front()};
     q.pop();
 
-    // run the ID check on the passed value
-    if (ids.find(to_check.id) != ids.end()) {
-      ID& eID {ids[to_check.id]};
-      eID.corner.push_back(to_check.fromCorner);
-      eID.corner_dist = to_check.distance;
-    }
-
     // if we have already found the value, skip
-    if (checked.find(to_check.id) != checked.end()) continue;
+    if (checked.find(to_check) != checked.end()) continue;
 
     // otherwise, insert the value into values that are found
-    checked.insert(to_check.id);
+    checked.insert(to_check);
 
     // go through the connections of the entry
-    for (const auto& entry : conn[to_check.id]) {
+    for (const auto& entry : conn[to_check]) {
       // if entry has been checked: skip 
       if (checked.find(entry) != checked.end()) continue;
 
-      // add entry to queue (part 1 optimization: only if time_found.find(entry)==times_found.end())
-      q.push(From{entry,to_check.fromCorner,to_check.distance+1});
+      // add entry to queue
+      if (times_found.find(entry)==times_found.end()) {
+        q.push(entry);
+      }
 
       // increment the number of times the entry was found
       times_found[entry]++;
@@ -181,44 +158,81 @@ int main(int argc, char* argv[])
       // if times_found is four, return answer
       if (times_found[entry] == 4) { 
         part1 = entry;
-        ids[0] = ID{};
-        ids[0].corner_dist = to_check.distance+1;
-        ids[0].center_dist = 0;
       };
     }
   }
 
-  for (auto& id : ids) {
-    if (id.first == 0) continue;
-    // set distance from center
-    id.second.center_dist = ids[0].corner_dist - id.second.corner_dist;
+  auto t4 {Clock::now()};
 
-    // if distance from center is zero: set corner nodes to be all
-    if (id.second.center_dist == 0) {
-      id.second.corner.clear();
-      for (const auto& cc : corners) id.second.corner.push_back(cc);
+  struct ID {
+    std::size_t id {};
+    std::size_t dist {};
+    std::size_t x {}, y {};
+  };
+
+  std::unordered_map<std::size_t, ID> ids;
+  ids[1]    = ID{1, 0, 47, 30};
+  ids[2]    = ID{2, 0, 29, 59};
+  ids[3]    = ID{3, 0, 56, 35};
+  ids[2026] = ID{2026, 0, 0, 0};
+
+  // find the distance from 2026 to each point in L1
+  std::queue<ID> qID;
+  qID.push(ids[2026]);
+  std::unordered_set<std::size_t> checkedID;
+  while (!qID.empty()) {
+    // pop queue
+    ID to_check {qID.front()};
+    qID.pop();
+
+    // if we have already found the value, skip
+    if (checkedID.find(to_check.id) != checkedID.end()) continue;
+
+    // otherwise, insert the value into values that are found
+    checkedID.insert(to_check.id);
+    if (ids.find(to_check.id) != ids.end()) ids[to_check.id].dist = to_check.dist;
+
+    // go through the connections of the entry
+    for (const auto& entry : conn[to_check.id]) {
+      // if entry has been checked: skip 
+      if (checkedID.find(entry) != checkedID.end()) continue;
+
+      // add entry to queue
+      qID.push(ID{entry, to_check.dist+1});
     }
 
-    // if the first and second corners are the same: location is in a quadrant, reduce to one corner
-    if (id.second.corner[0] == id.second.corner[1]) id.second.corner.pop_back();
+    bool found1 {checkedID.find(1) != checkedID.end()};
+    bool found2 {checkedID.find(2) != checkedID.end()};
+    bool found3 {checkedID.find(3) != checkedID.end()};
+    if (found1 && found2 && found3) break;
   }
 
-  // use geometry to get the coordinate of the third point
+  // verify that the three given ids are not colinear
+  int dx12 {ids[1].x-ids[2].x}, dy12 {ids[1].y-ids[2].y};
+  int dx23 {ids[2].x-ids[3].x}, dy23 {ids[2].y-ids[3].y};
 
-  // each corner has diagonals (represented by the corner distance:
-  // 0 1 2 3 4 3 2 1 0
-  // 1 2 3 4 5 4 3 2 1
-  // 2 3 4 5 6 5 4 3 2
-  // 3 4 5 6 7 6 5 4 3
-  // 4 5 6 7 * 7 6 5 4
-  // 3 4 5 6 7 6 5 4 3
-  // 2 3 4 5 6 5 4 3 2
-  // 1 2 3 4 5 4 3 2 1
-  // 0 1 2 3 4 3 2 1 0
+  if (dy12*dx23==dx12*dy23) {
+    throw std::runtime_error("Cannot use method: three given points are not colinear");
+  }
 
-  // in this case the star is 8
+  // now, we have that
+    // |dx1|+|dy1|=ids[1].dist
+    // |dx2|+|dy2|=ids[2].dist
+    // |dx3|+|dy3|=ids[3].dist
 
-  // we are given the distance from the corner of each entry: this is the diagonal the entry is on
+  // in general, the id lies upon the L1 circle intersection given by 
+    // |x-x1| + |y-y1| = ids[1].dist
+    // |x-x2| + |y-y2| = ids[2].dist
+    // |x-x3| + |y-y3| = ids[3].dist
+
+    // x = x1 +- (d1 - |y-y1|) = x2 +- (d2 - |y-y2|) = x3 +- (d3 - |y-y3|)
+
+    // solve:
+    // (-+ax)|y-ya| (+-bx)|y-yb| = xb-xa (+-bx) db (-+ax) da
+    // (-+ax)|y-ya| (+-bx)|y-yb| = xb-xa (+-bx) db (-+ax) da
+    // split y into four intervals...
+
+  // Too many cases, whatever
 
 
   auto t5 {Clock::now()};
