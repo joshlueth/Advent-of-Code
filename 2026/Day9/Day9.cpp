@@ -8,6 +8,7 @@
 #include <string_view>
 #include <chrono>
 #include <ranges>
+#include <unordered_map>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -80,13 +81,121 @@ int main(int argc, char* argv[])
 
 	auto t2 {Clock::now()};
 
+  std::string map {""};
+  std::size_t length {0};
+  std::size_t height {0};
   for (std::string_view line : lines(input)) {
-
+    map += line;
+    if (length==0) length = line.size();
+    else if (length!=line.size()) throw std::runtime_error("Not a grid");
+    ++height;
   }
+
+  auto ch = [&](std::size_t r, std::size_t c) -> char& {
+    return map[r*length + c];
+  };
 
   auto t3 {Clock::now()};
 
- 
+  auto check_bottom = [&](std::size_t r, std::size_t c) {
+    if (r+1==height) return 0;
+    char bot_ch {ch(r+1,c)};
+    if (bot_ch == '.') return 1;
+    if (bot_ch == '|' || bot_ch == 'L' || bot_ch == 'J') return 2;
+    return 0;
+  };
+  auto check_top = [&](std::size_t r, std::size_t c) {
+    if (r==0) return 0;
+    char top_ch {ch(r-1,c)};
+    if (top_ch == '.') return 1;
+    if (top_ch == '|' || top_ch == '7' || top_ch == 'F') return 2;
+    return 0;
+  };
+  auto check_left = [&](std::size_t r, std::size_t c) {
+    if (c==0) return 0;
+    char left_ch {ch(r,c-1)};
+    if (left_ch == '.') return 1;
+    if (left_ch == '-' || left_ch == 'L' || left_ch == 'F') return 2;
+    return 0;
+  };
+  auto check_right = [&](std::size_t r, std::size_t c) {
+    if (c+1==length) return 0;
+    char right_ch {ch(r,c+1)};
+    if (right_ch == '.') return 1;
+    if (right_ch == '-' || right_ch == 'J' || right_ch == '7') return 2;
+    return 0;
+  };
+
+  auto replaceChar = [&](std::size_t r, std::size_t c) {
+    char map_ch {ch(r,c)};
+    if (map_ch=='.') {
+      int B {check_bottom(r,c)};
+      int T {check_top(r,c)};
+      int L {check_left(r,c)};
+      int R {check_right(r,c)};
+      int sure  = (B==2) + (T==2) + (L==2) + (R==2);
+      int maybe = (B==1) + (T==1) + (L==1) + (R==1);
+
+      bool bb, tt, ll, rr;
+      if (sure==2) { bb = (B==2); tt = (T==2); ll = (L==2); rr = (R==2); }
+      else if (sure+maybe==2) { bb = B>0; tt = T>0; ll = L>0; rr = R>0; }
+      else { return false; }
+
+      if (bb) {
+        if (ll)         ch(r,c) = '7';
+        else if (rr)    ch(r,c) = 'F';
+        else if (tt)    ch(r,c) = '|';
+      }
+      else if (tt) {
+        if (ll)         ch(r,c) = 'J';
+        else if (rr)    ch(r,c) = 'L';
+      }
+      else if (rr && ll) ch(r,c) = '-';
+      return true;
+    }
+    return false;
+  };
+
+  /*
+  std::cout << length << " " << height << "\n";
+  for (std::size_t row {0}; row<height; ++row) {
+    for (std::size_t col {0}; col<length; ++col) {
+      std::cout << ch(row,col) << " ";
+    }
+    std::cout << "\n";
+  }
+  */
+
+  bool hasChanged {true};
+  while (hasChanged) {
+    hasChanged = false;
+    std::cout << "NEW LOOP:\n";
+    for (std::size_t row {0}; row<height; ++row) {
+      for (std::size_t col {0}; col<length; ++col) {
+        bool didReplacement {replaceChar(row,col)};
+        hasChanged = hasChanged || didReplacement ;
+      }
+    }
+  }
+
+
+  std::unordered_map<char,std::size_t> cost {
+    {'.',0},
+    {'#',0},
+    {'|',2},
+    {'-',3},
+    {'F',5},
+    {'7',7},
+    {'L',11},
+    {'J',13}
+  };
+
+  for (std::size_t row {0}; row<height; ++row) {
+    for (std::size_t col {0}; col<length; ++col) {
+      std::size_t fac {1 + row + col*1000};
+      part1 += fac * cost[ch(row,col)];
+    }
+  }
 
   auto t4 {Clock::now()};
 
