@@ -199,7 +199,14 @@ int main(int argc, char* argv[])
 
   auto t4 {Clock::now()};
 
+  // part 2: how to complete a hamiltonian circuit for the maze
 
+  for (std::size_t row {0}; row<height; ++row) {
+    for (std::size_t col {0}; col<length; ++col) {
+      std::size_t fac {1 + row + col*1000};
+      part2 += fac * cost[ch(row,col)];
+    }
+  }
 
   auto t5 {Clock::now()};
 

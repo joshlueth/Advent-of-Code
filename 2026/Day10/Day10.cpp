@@ -8,6 +8,9 @@
 #include <string_view>
 #include <chrono>
 #include <ranges>
+#include <vector>
+#include <unordered_map>
+#include <queue>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -80,16 +83,105 @@ int main(int argc, char* argv[])
 
 	auto t2 {Clock::now()};
 
+  std::vector<std::string> maps;
+  std::vector<std::size_t> lengths, heights;
+  maps.push_back(""); lengths.push_back(0); heights.push_back(0);
   for (std::string_view line : lines(input)) {
+    if (line.size() == 0) {
+      maps.push_back("");
+      lengths.push_back(0); heights.push_back(0);
+    }
+    if (lengths.back() == 0) lengths.back() = line.size();
+    else if (lengths.back() != line.size()) throw std::runtime_error("Not a grid");
 
+    ++heights.back();
+
+    maps.back() += line;
   }
+
+  auto access = [&](std::size_t i, std::size_t r, std::size_t c) -> char {
+    return maps[i][r*lengths[i]+c];
+  };
+  auto toRC = [&](std::size_t i, std::size_t pos) -> std::array<std::size_t,2> {
+    return {pos/lengths[i], pos%lengths[i]};
+  };
+  auto toPos = [&](std::size_t i, std::size_t r, std::size_t c) -> std::size_t {
+    return r*lengths[i]+c;
+  };
 
   auto t3 {Clock::now()};
 
- 
+  struct Dist {
+    int ID;
+    std::size_t distance;
+  };
+  struct Robot {
+    std::vector<Dist> dist;
+  };
+  struct Shelter {
+    std::vector<Dist> dist;
+  };
+
+  auto DFS = [&](std::size_t i, std::size_t pos) {
+    std::vector<int> dist (maps[i].size(),-1);
+    std::queue<Dist> toVisit {};
+    toVisit.push(Dist{pos,0});
+    std::size_t dx {1}, dy {lengths[i]};
+    while (!toVisit.empty()) {
+      Dist visit {toVisit.front()};
+      toVisit.pop();
+      if (visit.ID<0 || visit.ID>=dist.size()) continue;
+      if (dist[visit.ID] != -1) continue;
+      if (maps[i][visit.ID] == '#') continue;
+
+      dist[visit.ID] = visit.distance;
+      for (int i : {-1,1}) {
+        toVisit.push(Dist{visit.ID+i*dx,visit.distance+1});
+        toVisit.push(Dist{visit.ID+i*dy,visit.distance+1});
+      }
+    }
+
+    return dist;
+  };
+
+  // for each map
+  part1 = 1;
+  for (std::size_t mm {0}; mm<maps.size(); ++mm) {
+    // catalogue all robots, shelters
+    std::unordered_map<std::size_t,Robot> robots;
+    std::unordered_map<std::size_t,Shelter> shelters;
+    std::string& cmap {maps[mm]};
+
+    for (std::size_t ch {0}; ch<cmap.size(); ++ch) {
+      if (cmap[ch]=='@') robots[ch] = {};
+      else if (cmap[ch]=='S') shelters[ch] = {};
+    }
+
+    // path each shelter to each robot, other shelters
+    for (auto& ss : shelters) {
+      std::vector<int> computedDist {DFS(mm, ss.first)};
+      for (const auto& toS : shelters) {
+        if (computedDist[toS.first]>0) ss.second.dist.push_back(Dist{toS.first, computedDist[toS.first]});
+      }
+      for (const auto& toR : robots) {
+        if (computedDist[toR.first]>0) {
+          ss.second.dist.push_back(Dist{toR.first, computedDist[toR.first]});
+          robots[toR.first].dist.push_back(Dist{ss.first, computedDist[toR.first]});
+        }
+      }
+    }
+
+    std::size_t totalInstructions {0};
+    for (const auto& rr : robots) {
+      totalInstructions += rr.second.dist[0].distance;
+      if (rr.second.dist.size()!=1) { std::cerr << "More than one shelter to reach...\n"; }
+    }
+    part1 *= totalInstructions;
+  }
 
   auto t4 {Clock::now()};
 
+  // run broadcast mode
 
 
   auto t5 {Clock::now()};
