@@ -8,6 +8,8 @@
 #include <string_view>
 #include <chrono>
 #include <ranges>
+#include <vector>
+#include <unordered_set>
 
 // using Clock = std::chrono::high_resolution_clock;
 using Clock = std::chrono::steady_clock;
@@ -76,21 +78,116 @@ int main(int argc, char* argv[])
 	auto t1 {Clock::now()};
 
   std::string input {readFile(filepath)};
-  std::size_t part1{0}, part2{0};
+  std::int64_t part1{0};
+  std::size_t part2{0};
 
 	auto t2 {Clock::now()};
 
-  for (std::string_view line : lines(input)) {
+  enum class Op { add, sub };
+  enum class Cond { None, gt, lt };
+  
+  struct Acc {
+    Op op;
+    std::int64_t op_num;
+    Cond cond {Cond::None};
+    std::int64_t cond_num {0};
+  };
 
+  std::vector<Acc> operations {};
+  for (std::string_view line : lines(input)) {
+    auto split_view = line | std::views::split(' ') | std::views::transform([&](auto&& r) { return std::string_view(r.begin(), r.end()); });
+    std::vector<std::string> tokens(split_view.begin(), split_view.end());
+
+    Op current_op;
+    std::int64_t current_op_num;
+    Cond current_cond {Cond::None};
+    std::int64_t current_cond_num {0};
+
+    if (tokens[3] == "+") {
+      current_op = Op::add;
+      current_op_num = std::stoll(tokens[4]);
+    }
+    else {
+      current_op = Op::sub;
+      current_op_num = std::stoll(tokens[2]);
+    }
+
+    if (tokens.size() > 5) {
+      if (tokens[7] == ">") {
+        current_cond = Cond::gt;
+      }
+      else {
+        current_cond = Cond::lt;
+      }
+      current_cond_num = std::stoll(tokens[8]);
+    }
+    operations.push_back(Acc{current_op, current_op_num, current_cond, current_cond_num});
   }
 
   auto t3 {Clock::now()};
 
+  auto applyAcc = [&](std::int64_t& val, const Acc& acc) {
+    switch (acc.cond) {
+      case Cond::None: break;
+      case Cond::gt: if (val <= acc.cond_num) return; else break;
+      case Cond::lt: if (val >= acc.cond_num) return; else break;
+    }
+
+    switch (acc.op) {
+      case Op::add: { val += acc.op_num; break; }
+      case Op::sub: { val = acc.op_num - val; }
+    }
+  };
  
+  part1 = 2026;
+  for (const auto& acc : operations) {
+    applyAcc(part1, acc);
+  }
 
   auto t4 {Clock::now()};
 
+  /*
+  // very slow... all we really need to do is keep track of the number of buckets based off of the conditionals...
+  auto invertAcc = [&](std::unordered_set<std::int64_t>& inputs, const Acc& acc) {
+    std::unordered_set<std::int64_t> prior_inputs {};
+    for (const auto& ii : inputs) {
+      std::int64_t inverse_op {};
+      switch (acc.op) {
+        case Op::add: { inverse_op = ii - acc.op_num; break; }
+        case Op::sub: { inverse_op = acc.op_num - ii; }
+      }
 
+      switch (acc.cond) {
+        case Cond::None: {
+          prior_inputs.insert(inverse_op);
+          break;
+        }
+        case Cond::gt: {
+          if (ii <= acc.cond_num) prior_inputs.insert(ii);
+          if (inverse_op > acc.cond_num) prior_inputs.insert(inverse_op);
+          break;
+        }
+        case Cond::lt: {
+          if (ii >= acc.cond_num) prior_inputs.insert(ii);
+          if (inverse_op < acc.cond_num) prior_inputs.insert(inverse_op);
+        }
+      }
+    }
+    return prior_inputs;
+  };
+
+  std::unordered_set<std::int64_t> inputs {2026};
+  std::cout << "number of operations: " << operations.size() << "\n";
+  std::size_t oo {1};
+  for (const auto& acc : operations | std::views::reverse) {
+    inputs = invertAcc(inputs, acc);
+    std::cout << oo++ << " complete: " << inputs.size() << "\n";
+  }
+
+  part2 = inputs.size();
+  */
+
+  
 
   auto t5 {Clock::now()};
 
